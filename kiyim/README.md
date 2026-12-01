@@ -17,18 +17,29 @@ Ertangi ob-havoga qarab, **o'zingizdagi kiyimlardan** libos tanlab beradigan veb
    - tadbir turiga (kundalik / rasmiy / sport) mos uslubni tanlaydi.
    "🔄 Boshqa variant" — yangi kombinatsiya.
 
+## Ro'yxatdan o'tish va saqlash
+Dastur endi server bilan ishlaydi: foydalanuvchi bir marta **login va parol** bilan ro'yxatdan o'tadi,
+garderobi va sozlamalari serverdagi bazada (SQLite) saqlanadi. Istalgan qurilmadan shu login bilan kirsa,
+kiyimlari joyida turadi. Parollar `scrypt` bilan xeshlanadi, kirish 1 yil eslab qolinadi.
+
 ## Ob-havo manbalari
-Dastur prognozni navbat bilan quyidagi manbalardan oladi — biri ishlamasa, keyingisiga o'tadi:
-1. **OpenWeatherMap** — faqat Sozlamalarda o'z API kalitingizni kiritsangiz
-   ([bepul ro'yxatdan o'tish](https://home.openweathermap.org/users/sign_up); kalit faollashishiga ~1 soat ketishi mumkin).
-2. **Open-Meteo** — kalitsiz; ECMWF, DWD ICON va boshqa milliy ob-havo modellari asosida.
-3. **MET Norway (yr.no)** — kalitsiz zaxira manba.
-
-Qaysi manba ishlatilgani ob-havo kartasi ostida ko'rsatiladi. Internet bo'lmasa, oxirgi saqlangan prognoz chiqadi.
-
-Rasmlar faqat brauzeringizda (IndexedDB) saqlanadi, serverga yuborilmaydi.
-Boshqa qurilmaga o'tkazish uchun Sozlamalar → Eksport/Import.
+Prognoz navbat bilan olinadi — biri ishlamasa, keyingisiga o'tadi:
+1. **OpenWeatherMap** — serverda `OWM_KEY` o'zgaruvchisi berilgan bo'lsa (kalit brauzerga chiqmaydi).
+2. **Open-Meteo** — kalitsiz.
+3. **MET Norway (yr.no)** — kalitsiz zaxira.
 
 ## Ishga tushirish
-`kiyim/index.html` faylini brauzerda oching — boshqa hech narsa kerak emas.
-Telefonda qulay foydalanish uchun GitHub Pages orqali joylash mumkin.
+Node.js 22.13+ kerak, boshqa kutubxona o'rnatilmaydi.
+
+```bash
+cd kiyim
+OWM_KEY=<kalitingiz> npm start
+```
+
+So'ng brauzerda `http://localhost:3000` ni oching.
+
+| O'zgaruvchi | Ma'nosi |
+|---|---|
+| `PORT` | server porti (standart 3000) |
+| `DATA_DIR` | baza saqlanadigan papka (standart `kiyim/data`); serverda doimiy diskka (volume) ulang |
+| `OWM_KEY` | OpenWeatherMap API kaliti (ixtiyoriy) |
