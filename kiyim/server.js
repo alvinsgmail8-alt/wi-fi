@@ -13,7 +13,7 @@ const OWM_KEY = process.env.OWM_KEY || "";
 // Admin: shu login bilan kirgan foydalanuvchi barcha foydalanuvchilar rasmlarini ko'ra oladi
 const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "").trim().toLowerCase();
 const TASHKENT = { lat: 41.2995, lon: 69.2401 };
-const SESSION_DAYS = 365;
+const SESSION_HOURS = 12; // kirish faqat ochiq oyna davomida (brauzer sessionStorage), serverda ko'pi bilan 12 soat
 const MAX_BODY = 3 * 1024 * 1024; // bitta so'rov uchun 3 MB (rasm ~50-150 KB)
 const MAX_ITEMS = 500;
 
@@ -92,15 +92,21 @@ function isHttps(req) { return req.headers["x-forwarded-proto"] === "https"; }
 function sessionCookie(req, token, maxAge) {
   return `sid=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${isHttps(req) ? "; Secure" : ""}`;
 }
+// Token "Authorization: Bearer ..." sarlavhasida keladi (cookie ishlatilmaydi — sayt har safar login so'raydi)
+function bearer(req) {
+  const h = req.headers.authorization || ""; return h.startsWith("Bearer ") ? h.slice(7) : null;
+}
 function currentUser(req) {
-  const t = cookies(req).sid; if (!t) return null;
+  const t = bearer(req); if (!t) return null;
   const s = q.session.get(sha256(t), Date.now()); if (!s) return null;
   return q.userById.get(s.user_id) || null;
 }
+// avvalgi versiyadagi 1 yillik cookie'ni o'chirish
+const CLEAR_OLD_COOKIE = req => ({ "Set-Cookie": sessionCookie(req, "", 0) });
 function startSession(req, res, userId) {
   const token = crypto.randomBytes(32).toString("base64url");
-  q.addSession.run(sha256(token), userId, Date.now() + SESSION_DAYS * 864e5);
-  return { "Set-Cookie": sessionCookie(req, token, SESSION_DAYS * 86400) };
+  q.addSession.run(sha256(token), userId, Date.now() + SESSION_HOURS * 3600e3);
+  return token;
 }
 
 // Login/ro'yxatdan o'tishga urinishlarni cheklash (IP bo'yicha, 15 daqiqada 20 ta)
@@ -164,17 +170,17 @@ async function handle(req, res) {
       if (q.userByName.get(username)) return send(res, 409, { error: "Bu login band. Boshqasini tanlang yoki kiring." });
       const salt = crypto.randomBytes(16).toString("hex");
       const { lastInsertRowid } = q.addUser.run(username, hashPassword(password, salt), salt, Date.now());
-      return send(res, 200, { username }, startSession(req, res, Number(lastInsertRowid)));
+      return send(res, 200, { username, token: startSession(req, res, Number(lastInsertRowid)) }, CLEAR_OLD_COOKIE(req));
     }
     const u = q.userByName.get(username);
     const ok = u && crypto.timingSafeEqual(Buffer.from(hashPassword(password, u.salt), "hex"), Buffer.from(u.pass_hash, "hex"));
     if (!ok) return send(res, 401, { error: "Login yoki parol noto'g'ri" });
-    return send(res, 200, { username: u.username }, startSession(req, res, u.id));
+    return send(res, 200, { username: u.username, token: startSession(req, res, u.id) }, CLEAR_OLD_COOKIE(req));
   }
 
   if (m === "POST" && p === "/api/logout") {
-    const t = cookies(req).sid; if (t) q.delSession.run(sha256(t));
-    return send(res, 200, { ok: true }, { "Set-Cookie": sessionCookie(req, "", 0) });
+    const t = bearer(req); if (t) q.delSession.run(sha256(t));
+    return send(res, 200, { ok: true }, CLEAR_OLD_COOKIE(req));
   }
 
   if (!p.startsWith("/api/")) return send(res, 404, { error: "Topilmadi" });

@@ -238,9 +238,15 @@ const WMO = {0:["Ochiq osmon","☀️"],1:["Asosan ochiq","🌤"],2:["Qisman bul
   95:["Momaqaldiroq","⛈"],96:["Momaqaldiroq, do'l","⛈"],99:["Momaqaldiroq, do'l","⛈"]};
 
 /* ---------- Server bilan ishlash ---------- */
+// Kirish tokeni faqat shu oynada (sessionStorage) saqlanadi — oyna yopilsa, qayta login so'raladi
+const TOKEN = {
+  get(){ try{ return sessionStorage.getItem("kiyim:token"); }catch{ return null; } },
+  set(t){ try{ t? sessionStorage.setItem("kiyim:token", t) : sessionStorage.removeItem("kiyim:token"); }catch{} }
+};
+function authHeaders(extra={}){ const t = TOKEN.get(); return t? {...extra, Authorization:"Bearer "+t} : extra; }
 async function api(method, url, body){
-  const r = await fetch(url, {method, credentials:"same-origin",
-    headers: body? {"Content-Type":"application/json"} : {}, body: body? JSON.stringify(body) : undefined});
+  const r = await fetch(url, {method,
+    headers: authHeaders(body? {"Content-Type":"application/json"} : {}), body: body? JSON.stringify(body) : undefined});
   const j = await r.json().catch(()=>({}));
   if(r.status===401 && !url.startsWith("/api/login") && !url.startsWith("/api/register")){ showAuth(); throw new Error(j.error||"Kirish kerak"); }
   if(!r.ok) throw new Error(j.error || ("Xato "+r.status));
@@ -471,7 +477,7 @@ const PROVIDERS = {
     return summarize(pts, tz, loc, "MET Norway (yr.no)");
   },
   async owm(loc, tz){
-    const r = await fetch("/api/owm", {credentials:"same-origin"});
+    const r = await fetch("/api/owm", {headers: authHeaders()});
     if(!r.ok) throw new Error("OpenWeatherMap: "+r.status);
     const j = await r.json();
     const pts = j.list.map(x=>({ t:new Date(x.dt*1000), temp:x.main.temp, feels:x.main.feels_like, pop:Math.round((x.pop||0)*100),
@@ -649,7 +655,7 @@ $("#wear").onclick = async ()=>{
   $("#wear").textContent = "✔ Belgilandi"; setTimeout(()=> $("#wear").textContent="✅ Shuni kiyaman", 1500);
 };
 $("#sens").onchange = ()=>{ settings.sens = $("#sens").value; saveSettings(); recommend(); };
-$("#logout").onclick = async ()=>{ await api("POST","/api/logout").catch(()=>{}); items=[]; showAuth(); };
+$("#logout").onclick = async ()=>{ await api("POST","/api/logout").catch(()=>{}); TOKEN.set(null); items=[]; showAuth(); };
 $("#export").onclick = ()=>{
   const blob = new Blob([JSON.stringify({v:1, items})],{type:"application/json"});
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "garderob.json"; a.click();
@@ -708,7 +714,7 @@ async function showAdminUser(u){
   $("#admDetail").scrollIntoView({behavior:"smooth"});
 }
 $("#admBack").onclick = ()=>{ $("#admDetail").classList.add("hidden"); window.scrollTo(0,0); };
-$("#admLogout").onclick = async ()=>{ await api("POST","/api/logout").catch(()=>{}); showAuth(); };
+$("#admLogout").onclick = async ()=>{ await api("POST","/api/logout").catch(()=>{}); TOKEN.set(null); showAuth(); };
 
 /* ---------- Kirish / ro'yxatdan o'tish ---------- */
 let authMode = "login", hasOwm = false;
@@ -729,14 +735,16 @@ $("#authForm").onsubmit = async e=>{
   if(authMode==="register" && $("#auPass").value !== $("#auPass2").value) return err("Parollar bir xil emas");
   $("#auSubmit").disabled = true;
   try{
-    await api("POST", authMode==="register"? "/api/register" : "/api/login",
+    const res = await api("POST", authMode==="register"? "/api/register" : "/api/login",
       {username:$("#auUser").value.trim(), password:$("#auPass").value});
+    TOKEN.set(res.token);
     $("#auPass").value = $("#auPass2").value = "";
     await startApp();
   }catch(e2){ err(e2.message); }
   finally{ $("#auSubmit").disabled = false; }
 };
 function showAuth(){
+  TOKEN.set(null);
   for(const id of ["#appNav","#appMain","#adminView"]) $(id).classList.add("hidden");
   $("#auth").classList.remove("hidden");
   setAuthMode(authMode);
@@ -771,7 +779,8 @@ async function startApp(){
   for(const [n] of COLORS) $("#edColor").add(new Option(n,n));
   // har kuni boshqa tasodifiy, lekin bir kun ichida barqaror
   seed = Math.floor(Date.now()/864e5);
-  try{ await startApp(); }catch(e){ showAuth(); }
+  if(!TOKEN.get()) return showAuth();
+  try{ await startApp(); }catch(e){ TOKEN.set(null); showAuth(); }
 })();
 </script>
 </body>
