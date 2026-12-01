@@ -80,6 +80,7 @@ dialog img{width:100%;max-height:260px;object-fit:contain;background:var(--chip)
       <button id="auSubmit" class="primary" style="width:100%;margin-top:14px">Kirish</button>
     </form>
     <p class="muted" style="font-size:.85rem">Bir marta ro'yxatdan o'tasiz — keyin telefon yoki kompyuterdan shu login bilan kirib, garderobingizni ko'rasiz.</p>
+    <p class="muted" style="font-size:.8rem">🔒 Ma'lumotlar uchinchi shaxslarga berilmaydi. Yuklagan kiyim rasmlaringizni sayt administratori ko'rishi mumkin.</p>
   </div>
 </section>
 <nav role="tablist" id="appNav" class="hidden">
@@ -87,6 +88,24 @@ dialog img{width:100%;max-height:260px;object-fit:contain;background:var(--chip)
   <button role="tab" data-tab="wardrobe" aria-selected="false">Garderob (<span id="count">0</span>)</button>
   <button role="tab" data-tab="settings" aria-selected="false">Sozlamalar</button>
 </nav>
+  <section id="adminView" class="hidden" style="max-width:960px;margin:0 auto;padding:8px 16px 48px">
+    <div class="row" style="align-items:center">
+      <h2 style="margin:0">🛡 Admin panel</h2>
+      <div style="flex:0 0 auto"><button id="admLogout">🚪 Chiqish</button></div>
+    </div>
+    <div class="card">
+      <b>Foydalanuvchilar</b> <span class="muted" id="admSummary"></span>
+      <div id="admUsers" style="margin-top:8px"></div>
+    </div>
+    <div id="admDetail" class="hidden">
+      <div class="row" style="align-items:center;margin:8px 0">
+        <h3 id="admName" style="margin:0"></h3>
+        <div style="flex:0 0 auto"><button id="admBack">← Ro'yxatga qaytish</button></div>
+      </div>
+      <div id="admGrid" class="grid"></div>
+    </div>
+  </section>
+
 <main id="appMain" class="hidden">
   <!-- ERTANGI LIBOS -->
   <section id="tab-today">
@@ -648,6 +667,49 @@ $("#importFile").onchange = async e=>{
 // saqlashda xato bo'lsa foydalanuvchiga ko'rsatamiz
 window.addEventListener("unhandledrejection", e=>{ if(e.reason?.message && !/Kirish kerak/.test(e.reason.message)) alert("Saqlanmadi: "+e.reason.message); });
 
+/* ---------- Admin: foydalanuvchilar rasmlarini ko'rish (faqat o'qish) ---------- */
+const fmtDate = t => t? new Date(t).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}) : "—";
+async function loadAdmin(){
+  $("#admDetail").classList.add("hidden");
+  const box = $("#admUsers"); box.textContent = "Yuklanmoqda…";
+  const users = await api("GET","/api/admin/users");
+  const total = users.reduce((s,u)=>s+u.items,0);
+  $("#admSummary").textContent = `— ${users.length} ta foydalanuvchi, ${total} ta rasm`;
+  box.innerHTML = "";
+  for(const u of users){
+    const row = document.createElement("button");
+    row.style.cssText = "display:flex;width:100%;justify-content:space-between;gap:8px;margin:4px 0;text-align:left";
+    row.innerHTML = `<span><b></b><br><span class="muted" style="font-size:.8rem"></span></span><span class="chip" style="align-self:center"></span>`;
+    row.querySelector("b").textContent = u.username;
+    row.querySelector(".muted").textContent = "Ro'yxatdan: "+fmtDate(u.created)+(u.lastUpload? " · Oxirgi faollik: "+fmtDate(u.lastUpload) : "");
+    row.querySelector(".chip").textContent = u.items+" ta rasm";
+    row.onclick = ()=> showAdminUser(u);
+    box.appendChild(row);
+  }
+}
+async function showAdminUser(u){
+  $("#admName").textContent = u.username+" ("+u.items+" ta)";
+  const grid = $("#admGrid"); grid.textContent = "Yuklanmoqda…";
+  $("#admDetail").classList.remove("hidden");
+  const list = (await api("GET",`/api/admin/users/${u.id}/items`)).sort((a,b)=>b.added-a.added);
+  grid.innerHTML = list.length? "" : '<p class="muted">Bu foydalanuvchi hali rasm yuklamagan.</p>';
+  for(const it of list){
+    const el = document.createElement("div"); el.className="item";
+    el.innerHTML = `<a target="_blank" rel="noopener"><img alt=""></a><div class="body"><b></b><span class="swatch"></span><span class="c"></span><br><span class="muted"></span></div>`;
+    el.querySelector("img").src = it.img;
+    // rasmni katta ko'rish uchun yangi oynada ochish
+    el.querySelector("a").onclick = e=>{ e.preventDefault(); const w = window.open(); if(w){ w.document.title = itemLabel(it); const im = w.document.createElement("img"); im.src = it.img; im.style.maxWidth="100%"; w.document.body.appendChild(im); } };
+    el.querySelector("b").textContent = itemLabel(it);
+    el.querySelector(".swatch").style.background = COLOR[it.color]?.hex || "#999";
+    el.querySelector(".c").textContent = CATS[it.cat]?.short || it.cat;
+    el.querySelector(".muted").textContent = fmtDate(it.added);
+    grid.appendChild(el);
+  }
+  $("#admDetail").scrollIntoView({behavior:"smooth"});
+}
+$("#admBack").onclick = ()=>{ $("#admDetail").classList.add("hidden"); window.scrollTo(0,0); };
+$("#admLogout").onclick = async ()=>{ await api("POST","/api/logout").catch(()=>{}); showAuth(); };
+
 /* ---------- Kirish / ro'yxatdan o'tish ---------- */
 let authMode = "login", hasOwm = false;
 function setAuthMode(m){
@@ -675,15 +737,24 @@ $("#authForm").onsubmit = async e=>{
   finally{ $("#auSubmit").disabled = false; }
 };
 function showAuth(){
-  for(const id of ["#appNav","#appMain"]) $(id).classList.add("hidden");
+  for(const id of ["#appNav","#appMain","#adminView"]) $(id).classList.add("hidden");
   $("#auth").classList.remove("hidden");
   setAuthMode(authMode);
 }
 async function startApp(){
   const me = await api("GET","/api/me");
+  if(me.isAdmin){
+    // admin loginida oddiy sayt o'rniga faqat admin panel ochiladi
+    $("#auth").classList.add("hidden");
+    for(const id of ["#appNav","#appMain"]) $(id).classList.add("hidden");
+    $("#adminView").classList.remove("hidden");
+    return loadAdmin();
+  }
+  $("#adminView").classList.add("hidden");
   hasOwm = me.hasOwm;
   settings = {...settings, ...me.settings};
   $("#whoami").textContent = me.username;
+
   $("#occasion").value = settings.occ; $("#sens").value = settings.sens;
   $("#auth").classList.add("hidden");
   for(const id of ["#appNav","#appMain"]) $(id).classList.remove("hidden");

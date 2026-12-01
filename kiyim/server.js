@@ -10,6 +10,8 @@ const { DatabaseSync } = require("node:sqlite");
 const PORT = +process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const OWM_KEY = process.env.OWM_KEY || "";
+// Admin: shu login bilan kirgan foydalanuvchi barcha foydalanuvchilar rasmlarini ko'ra oladi
+const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "").trim().toLowerCase();
 const TASHKENT = { lat: 41.2995, lon: 69.2401 };
 const SESSION_DAYS = 365;
 const MAX_BODY = 3 * 1024 * 1024; // bitta so'rov uchun 3 MB (rasm ~50-150 KB)
@@ -51,6 +53,9 @@ const q = {
                        ON CONFLICT(user_id, id) DO UPDATE SET data = excluded.data, updated = excluded.updated`),
   hasItem: db.prepare("SELECT 1 FROM items WHERE user_id = ? AND id = ?"),
   delItem: db.prepare("DELETE FROM items WHERE user_id = ? AND id = ?"),
+  adminUsers: db.prepare(`SELECT u.id, u.username, u.created, COUNT(i.id) AS items, MAX(i.updated) AS lastUpload
+                          FROM users u LEFT JOIN items i ON i.user_id = u.id
+                          GROUP BY u.id ORDER BY u.created DESC`),
 };
 
 /* ---------- yordamchilar ---------- */
@@ -178,8 +183,18 @@ async function handle(req, res) {
   const user = currentUser(req);
   if (!user) return send(res, 401, { error: "Avval tizimga kiring" });
 
+  const isAdmin = !!ADMIN_USERNAME && user.username.toLowerCase() === ADMIN_USERNAME;
   if (m === "GET" && p === "/api/me") {
-    return send(res, 200, { username: user.username, settings: JSON.parse(user.settings), hasOwm: !!OWM_KEY });
+    return send(res, 200, { username: user.username, settings: JSON.parse(user.settings), hasOwm: !!OWM_KEY, isAdmin });
+  }
+
+  // ---- faqat admin uchun (faqat ko'rish) ----
+  if (p.startsWith("/api/admin/")) {
+    if (!isAdmin) return send(res, 403, { error: "Ruxsat yo'q" });
+    if (m === "GET" && p === "/api/admin/users") return send(res, 200, q.adminUsers.all());
+    const am = p.match(/^\/api\/admin\/users\/(\d+)\/items$/);
+    if (m === "GET" && am) return send(res, 200, "[" + q.items.all(+am[1]).map(r => r.data).join(",") + "]");
+    return send(res, 404, { error: "Topilmadi" });
   }
   if (m === "PUT" && p === "/api/settings") {
     const b = await readBody(req);
