@@ -22,6 +22,12 @@ Dastur endi server bilan ishlaydi: foydalanuvchi bir marta **login va parol** bi
 garderobi va sozlamalari serverdagi bazada (SQLite) saqlanadi. Istalgan qurilmadan shu login bilan kirsa,
 kiyimlari joyida turadi. Parollar `scrypt` bilan xeshlanadi, kirish 1 yil eslab qolinadi.
 
+## Telefonda ishlatish
+- **Ilova sifatida (PWA):** saytni telefonda oching. Android'da «O'rnatish» tugmasi chiqadi,
+  iPhone'da Safari → «Ulashish» → «Bosh ekranga qo'shish».
+- **Android APK:** GitHub → Releases → `kiyim-android` → `kiyim.apk` (batafsil: [`mobile/README.md`](mobile/README.md)).
+- **iOS (Xcode):** [`mobile/README.md`](mobile/README.md).
+
 ## Ob-havo manbalari
 Prognoz navbat bilan olinadi — biri ishlamasa, keyingisiga o'tadi:
 1. **OpenWeatherMap** — serverda `OWM_KEY` o'zgaruvchisi berilgan bo'lsa (kalit brauzerga chiqmaydi).
