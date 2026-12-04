@@ -1,0 +1,20 @@
+{
+  "name": "kiyim-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ertaga nima kiyaman — Android va iOS ilova (Capacitor qobig'i)",
+  "scripts": {
+    "sync": "cap sync",
+    "android": "cap open android",
+    "ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

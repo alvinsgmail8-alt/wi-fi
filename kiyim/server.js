@@ -150,6 +150,13 @@ async function owmForecast() {
 
 /* ---------- marshrutlar ---------- */
 const INDEX = path.join(__dirname, "index.html");
+const STATIC = {
+  "/manifest.webmanifest": ["manifest.webmanifest", "application/manifest+json", "public, max-age=3600"],
+  "/sw.js": ["sw.js", "text/javascript; charset=utf-8", "no-cache"],
+  "/favicon.ico": ["icons/favicon-32.png", "image/png", "public, max-age=604800"],
+};
+for (const f of fs.readdirSync(path.join(__dirname, "public", "icons")))
+  if (f.endsWith(".png")) STATIC["/icons/" + f] = ["icons/" + f, "image/png", "public, max-age=604800"];
 async function handle(req, res) {
   const url = new URL(req.url, "http://x");
   const p = url.pathname, m = req.method;
@@ -159,6 +166,12 @@ async function handle(req, res) {
     return fs.createReadStream(INDEX).pipe(res);
   }
   if (m === "GET" && p === "/health") return send(res, 200, { ok: true });
+  // PWA fayllari (manifest, service worker, ikonkalar)
+  if (m === "GET" && STATIC[p]) {
+    const [file, type, cache] = STATIC[p];
+    res.writeHead(200, { "Content-Type": type, "Cache-Control": cache });
+    return fs.createReadStream(path.join(__dirname, "public", file)).pipe(res);
+  }
 
   if (m === "POST" && (p === "/api/register" || p === "/api/login")) {
     if (tooMany(req)) return send(res, 429, { error: "Juda ko'p urinish. 15 daqiqadan keyin qayta urinib ko'ring." });

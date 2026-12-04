@@ -2,7 +2,15 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6f5e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Kiyim">
 <title>Ertaga Nima Kiyaman</title>
 <meta name="description" content="Ob-havoga qarab o'z kiyim-kechagingizdan ertangi libosni tanlab beruvchi dastur">
 <style>
@@ -28,6 +36,27 @@ main{max-width:960px;margin:0 auto;padding:8px 16px 48px}
 button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px;cursor:pointer}
 button.primary,.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
 nav button[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav .ico{display:none}
+header{padding-top:calc(20px + env(safe-area-inset-top))}
+.seg{display:inline-flex;background:var(--chip);border-radius:10px;padding:3px;gap:2px;margin-bottom:10px}
+.seg button{border:none;background:transparent;padding:6px 16px;border-radius:8px}
+.seg button[aria-pressed="true"]{background:var(--card);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.pick{display:flex;gap:10px;flex-wrap:wrap}
+.pick .drop{flex:1;min-width:150px}
+.banner{display:flex;gap:10px;align-items:center;background:var(--chip);border-radius:12px;padding:10px 12px;margin:8px 0}
+.banner p{margin:0;flex:1;font-size:.9rem}
+@media (max-width: 640px){
+  /* telefon: menyu pastda, ilovadagidek */
+  nav{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+      border-top:1px solid var(--line);background:var(--card);gap:4px;z-index:20}
+  nav button{border:none;background:transparent;padding:4px 2px;font-size:.72rem;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:10px}
+  nav .ico{display:block;font-size:1.35rem;line-height:1.2}
+  nav button[aria-selected="true"]{background:var(--chip);color:var(--accent);border:none;font-weight:600}
+  main,#adminView{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+  header{padding-bottom:0} header p{font-size:.9rem}
+  h1{font-size:1.35rem}
+}
+@media (display-mode: standalone){ header p{display:none} }
 input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
 label{display:block;font-size:.85rem;color:var(--muted);margin-top:8px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
@@ -64,7 +93,7 @@ dialog img{width:100%;max-height:260px;object-fit:contain;background:var(--chip)
 <body>
 <header>
   <h1>👕 Ertaga nima kiyaman?</h1>
-  <p>Kiyimlaringiz rasmini joylang — Toshkentdagi ertangi ob-havoga qarab libos tanlab beraman.</p>
+  <p>Kiyimlaringiz rasmini joylang — Toshkent ob-havosiga qarab bugungi va ertangi libosni tanlab beraman.</p>
 </header>
 <section id="auth" class="hidden" style="max-width:420px;margin:0 auto;padding:8px 16px">
   <div class="card">
@@ -84,9 +113,9 @@ dialog img{width:100%;max-height:260px;object-fit:contain;background:var(--chip)
   </div>
 </section>
 <nav role="tablist" id="appNav" class="hidden">
-  <button role="tab" data-tab="today" aria-selected="true">Ertangi libos</button>
-  <button role="tab" data-tab="wardrobe" aria-selected="false">Garderob (<span id="count">0</span>)</button>
-  <button role="tab" data-tab="settings" aria-selected="false">Sozlamalar</button>
+  <button role="tab" data-tab="today" aria-selected="true"><span class="ico">👕</span><span>Libos</span></button>
+  <button role="tab" data-tab="wardrobe" aria-selected="false"><span class="ico">🗂</span><span>Garderob (<span id="count">0</span>)</span></button>
+  <button role="tab" data-tab="settings" aria-selected="false"><span class="ico">⚙️</span><span>Sozlamalar</span></button>
 </nav>
   <section id="adminView" class="hidden" style="max-width:960px;margin:0 auto;padding:8px 16px 48px">
     <div class="row" style="align-items:center">
@@ -109,12 +138,22 @@ dialog img{width:100%;max-height:260px;object-fit:contain;background:var(--chip)
 <main id="appMain" class="hidden">
   <!-- ERTANGI LIBOS -->
   <section id="tab-today">
+    <div id="installBanner" class="banner hidden">
+      <span style="font-size:1.6rem">📲</span>
+      <p><b>Ilova sifatida o'rnating</b><br><span class="muted" id="installHint">Telefon ekraniga qo'shib, bir bosishda oching.</span></p>
+      <button id="installBtn" class="primary">O'rnatish</button>
+      <button id="installClose" aria-label="Yopish" style="padding:6px 10px">✕</button>
+    </div>
     <div class="card">
+      <div class="seg" role="group" aria-label="Kun">
+        <button type="button" data-day="0" aria-pressed="false">Bugun</button>
+        <button type="button" data-day="1" aria-pressed="true">Ertaga</button>
+      </div>
       <div id="weatherBox" class="muted">Ob-havo yuklanmoqda…</div>
     </div>
     <div class="card">
       <div class="row">
-        <div><label for="occasion">Ertaga qayerga?</label>
+        <div><label for="occasion">Qayerga borasiz?</label>
           <select id="occasion">
             <option value="casual">Kundalik / sayr</option>
             <option value="formal">Ish / o'qish / rasmiy</option>
@@ -133,11 +172,13 @@ dialog img{width:100%;max-height:260px;object-fit:contain;background:var(--chip)
   <!-- GARDEROB -->
   <section id="tab-wardrobe" class="hidden">
     <div class="card">
-      <label class="drop" for="file">
-        📷 <b>Kiyim rasmlarini qo'shish</b><br>
-        <span class="muted">Bir nechta rasmni birdan tanlashingiz mumkin. Kiyimni oddiy fonda suratga oling.</span>
-      </label>
+      <div class="pick">
+        <label class="drop" for="camera">📷 <b>Suratga olish</b><br><span class="muted">Kamerani ochadi</span></label>
+        <label class="drop" for="file">🖼 <b>Galereyadan</b><br><span class="muted">Bir nechtasini birdan tanlash mumkin</span></label>
+      </div>
+      <p class="muted" style="margin:10px 0 0;font-size:.85rem">💡 Kiyimni yorug' joyda, oddiy bir rangli fonda (karavot, pol, devor) suratga oling — rang aniqroq topiladi.</p>
       <input id="file" type="file" accept="image/*" multiple class="hidden">
+      <input id="camera" type="file" accept="image/*" capture="environment" class="hidden">
     </div>
     <div class="row" style="margin:4px 0 8px">
       <div><label for="filter">Turi bo'yicha</label><select id="filter"><option value="">Hammasi</option></select></div>
@@ -152,6 +193,10 @@ dialog img{width:100%;max-height:260px;object-fit:contain;background:var(--chip)
       <b>Hisob</b>
       <p class="muted">Siz <b id="whoami"></b> sifatida kirgansiz. Garderobingiz serverda saqlanadi — istalgan qurilmadan shu login bilan kirsangiz ko'rinadi.</p>
       <button id="logout">🚪 Chiqish</button>
+    </div>
+    <div class="card" id="installCard">
+      <b>📲 Telefonga o'rnatish</b>
+      <p class="muted" id="installHow" style="margin-bottom:0"></p>
     </div>
     <div class="card">
       <b>Sezgirlik</b>
@@ -422,12 +467,14 @@ function localParts(date, tz){
   const o = Object.fromEntries(f.formatToParts(date).map(x=>[x.type,x.value]));
   return {date:`${o.year}-${o.month}-${o.day}`, hour:+o.hour};
 }
-function tomorrowStr(tz){ return localParts(new Date(Date.now()+864e5), tz).date; }
+// 0 = bugun, 1 = ertaga. Tushgacha — bugungi, tushdan keyin — ertangi libos ko'rsatiladi
+let dayOffset = localParts(new Date(), "Asia/Tashkent").hour < 12 ? 0 : 1;
+function dayStr(tz){ return localParts(new Date(Date.now()+dayOffset*864e5), tz).date; }
 // Soatlik nuqtalardan ertangi kun xulosasi: {t:Date, temp, feels, pop|null, rain, snow, wind(km/s), uv, code(WMO)}
 function summarize(points, tz, loc, source){
-  const day = tomorrowStr(tz);
+  const day = dayStr(tz);
   const pts = points.map(p=>({...p, ...localParts(p.t,tz)})).filter(p=>p.date===day);
-  if(pts.length<4) throw new Error("Ertangi kun uchun ma'lumot yetarli emas");
+  if(pts.length < (dayOffset? 4 : 1)) throw new Error("Bu kun uchun ma'lumot yetarli emas");
   const dayPts = pts.filter(p=>p.hour>=7 && p.hour<=21);
   const arr = k => pts.map(p=>p[k]).filter(v=>v!=null);
   const morning = pts.reduce((a,b)=> Math.abs(b.hour-8)<Math.abs(a.hour-8)? b : a);
@@ -454,7 +501,7 @@ const PROVIDERS = {
       `precipitation_probability_max,precipitation_sum,snowfall_sum,wind_speed_10m_max,uv_index_max`+
       `&hourly=temperature_2m&timezone=auto&forecast_days=2`;
     const r = await fetch(url); if(!r.ok) throw new Error("Open-Meteo: "+r.status);
-    const j = await r.json(), d = j.daily, i = 1; // 1 = ertaga
+    const j = await r.json(), d = j.daily, i = dayOffset; // 0 = bugun, 1 = ertaga
     const mi = j.hourly.time.findIndex(t=>t.startsWith(d.time[i]) && t.endsWith("08:00"));
     return { loc: loc.name, source:"Open-Meteo", date: d.time[i], code: d.weather_code[i],
       tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i],
@@ -513,9 +560,9 @@ async function loadWeather(){
   for(const fn of chain){
     try{ weather = await fn(); break; }catch(e){ errors.push(e.message); console.warn(e); }
   }
-  if(weather){ weather.errors = errors; LS.set("lastWeather", weather); }
+  if(weather){ weather.errors = errors; weather.offset = dayOffset; LS.set("lastWeather"+dayOffset, weather); }
   else{
-    weather = LS.get("lastWeather", null);
+    weather = LS.get("lastWeather"+dayOffset, null);
     if(!weather){ $("#weatherBox").innerHTML = `<span class="warn">Ob-havoni olib bo'lmadi. Internetni tekshiring.</span>`; recommend(); return; }
     weather.stale = true;
   }
@@ -530,7 +577,7 @@ function renderWeather(){
   $("#weatherBox").innerHTML = `
     <div class="weather">
       <div class="big">${ico} ${Math.round(w.tmax)}°</div>
-      <div><b>Ertaga, ${date}</b><br><span class="muted">${w.loc} · ${desc} · kechasi ${Math.round(w.tmin)}°</span></div>
+      <div><b>${w.offset===0? "Bugun" : "Ertaga"}, ${date}</b><br><span class="muted">${w.loc} · ${desc} · kechasi ${Math.round(w.tmin)}°</span></div>
     </div>
     <div class="chips">
       <span class="chip">🌅 Ertalab ${Math.round(w.morning)}°</span>
@@ -646,6 +693,38 @@ document.querySelectorAll("nav button").forEach(b=> b.onclick = ()=>{
   for(const t of ["today","wardrobe","settings"]) $("#tab-"+t).classList.toggle("hidden", t!==b.dataset.tab);
 });
 $("#file").onchange = e => { addFiles([...e.target.files]); e.target.value=""; };
+$("#camera").onchange = e => { addFiles([...e.target.files]); e.target.value=""; };
+// Bugun / Ertaga
+function syncDayButtons(){ document.querySelectorAll(".seg button").forEach(b=> b.setAttribute("aria-pressed", +b.dataset.day===dayOffset)); }
+document.querySelectorAll(".seg button").forEach(b=> b.onclick = ()=>{
+  if(+b.dataset.day===dayOffset) return;
+  dayOffset = +b.dataset.day; syncDayButtons(); loadWeather();
+});
+syncDayButtons();
+
+/* ---------- Ilova sifatida o'rnatish (PWA) ---------- */
+const isStandalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true || /KiyimApp/.test(navigator.userAgent);
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+let installEvt = null;
+const IOS_HOW = "iPhone/iPad: Safari'da oching → pastdagi «Ulashish» ⎋ tugmasi → «Bosh ekranga qo'shish» (Add to Home Screen).";
+const ANDROID_HOW = "Android: Chrome menyusi ⋮ → «Ilovani o'rnatish» yoki «Bosh ekranga qo'shish».";
+function updateInstallUI(){
+  if(isStandalone){ $("#installHow").textContent = "✅ Ilova o'rnatilgan va ilova rejimida ochilgan."; $("#installBanner").classList.add("hidden"); return; }
+  $("#installHow").textContent = isIOS? IOS_HOW : (installEvt? "«O'rnatish» tugmasini bosing — ilova telefon ekraningizga qo'shiladi." : ANDROID_HOW+" "+IOS_HOW);
+  const dismissed = LS.get("installDismissed", 0) > Date.now() - 14*864e5;
+  const canShow = (installEvt || isIOS) && !dismissed;
+  $("#installBanner").classList.toggle("hidden", !canShow);
+  if(isIOS){ $("#installHint").textContent = "Safari → «Ulashish» ⎋ → «Bosh ekranga qo'shish»"; $("#installBtn").classList.add("hidden"); }
+}
+window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); installEvt = e; updateInstallUI(); });
+window.addEventListener("appinstalled", ()=>{ installEvt = null; $("#installBanner").classList.add("hidden"); });
+$("#installBtn").onclick = async ()=>{
+  if(!installEvt) return;
+  installEvt.prompt(); await installEvt.userChoice.catch(()=>{}); installEvt = null; updateInstallUI();
+};
+$("#installClose").onclick = ()=>{ LS.set("installDismissed", Date.now()); $("#installBanner").classList.add("hidden"); };
+updateInstallUI();
+if("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("/sw.js").catch(e=>console.warn(e));
 $("#filter").onchange = renderWardrobe;
 $("#occasion").onchange = ()=>{ settings.occ = $("#occasion").value; saveSettings(); seed = 7; recommend(); };
 $("#reroll").onclick = ()=>{ seed = (Date.now() ^ (seed*31)) & 0x7fffffff; recommend(); };

@@ -1,0 +1,24 @@
+{
+  "appId": "uz.kiyim.ertaga",
+  "appName": "Kiyim",
+  "webDir": "www",
+  "server": {
+    "url": "https://kiyim-production.up.railway.app",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "appendUserAgent": "KiyimApp/1.0"
+  },
+  "ios": {
+    "appendUserAgent": "KiyimApp/1.0",
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#2f6f5e",
+      "showSpinner": false
+    }
+  }
+}

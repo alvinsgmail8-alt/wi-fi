@@ -1,0 +1,93 @@
+# "Kiyim" Android ilovasini (APK) yig'adi va GitHub Releases'ga "kiyim-android" nomi bilan joylaydi.
+# Doimiy imzo uchun repo Secrets'ga qo'shing: ANDROID_KEYSTORE_B64 (keystore base64), ANDROID_KEYSTORE_PASSWORD.
+# Ular bo'lmasa, vaqtinchalik (debug) imzo bilan yig'iladi.
+name: Kiyim Android APK
+
+on:
+  push:
+    branches: [claude/dreamy-albattani-siwo2h, main]
+    paths:
+      - "kiyim/mobile/**"
+      - ".github/workflows/kiyim-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kiyim-android
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kiyim/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: kiyim/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Kutubxonalarni o'rnatish
+        run: npm ci
+
+      - name: Capacitor sync
+        run: npx cap sync android
+
+      - name: Imzo kalitini tayyorlash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/kiyim-release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/kiyim-release.jks" >> "$GITHUB_ENV"
+            echo "BUILD_KIND=release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 sozlanmagan — debug imzo bilan yig'iladi"
+            echo "BUILD_KIND=debug" >> "$GITHUB_ENV"
+          fi
+
+      - name: APK yig'ish
+        working-directory: kiyim/mobile/android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "$BUILD_KIND" = release ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kiyim.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/kiyim.apk"
+          fi
+          ls -la "$RUNNER_TEMP/kiyim.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiyim-apk
+          path: ${{ runner.temp }}/kiyim.apk
+
+      - name: GitHub Release'ga joylash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=kiyim-android
+          NOTES="Kiyim ilovasi, versiya 1.0.${{ github.run_number }} (${BUILD_KIND} imzo). Telefonda kiyim.apk ni yuklab oling va o'rnating."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/kiyim.apk" --clobber
+            gh release edit "$TAG" --notes "$NOTES" --target "$GITHUB_SHA"
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/kiyim.apk" --title "Kiyim — Android ilova" --notes "$NOTES" --prerelease --target "$GITHUB_SHA"
+          fi
