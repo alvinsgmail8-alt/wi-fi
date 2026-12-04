@@ -13,7 +13,9 @@ const OWM_KEY = process.env.OWM_KEY || "";
 // Admin: shu login bilan kirgan foydalanuvchi barcha foydalanuvchilar rasmlarini ko'ra oladi
 const ADMIN_USERNAME = (process.env.ADMIN_USERNAME || "").trim().toLowerCase();
 const TASHKENT = { lat: 41.2995, lon: 69.2401 };
-const SESSION_HOURS = 12; // kirish faqat ochiq oyna davomida (brauzer sessionStorage), serverda ko'pi bilan 12 soat
+// Odatda kirish faqat ochiq oyna davomida (sessionStorage), serverda ko'pi bilan 12 soat.
+// "Meni eslab qol" belgilansa — 30 kun.
+const SESSION_HOURS = 12, REMEMBER_DAYS = 30;
 const MAX_BODY = 3 * 1024 * 1024; // bitta so'rov uchun 3 MB (rasm ~50-150 KB)
 const MAX_ITEMS = 500;
 
@@ -103,9 +105,9 @@ function currentUser(req) {
 }
 // avvalgi versiyadagi 1 yillik cookie'ni o'chirish
 const CLEAR_OLD_COOKIE = req => ({ "Set-Cookie": sessionCookie(req, "", 0) });
-function startSession(req, res, userId) {
+function startSession(req, res, userId, remember) {
   const token = crypto.randomBytes(32).toString("base64url");
-  q.addSession.run(sha256(token), userId, Date.now() + SESSION_HOURS * 3600e3);
+  q.addSession.run(sha256(token), userId, Date.now() + (remember ? REMEMBER_DAYS * 864e5 : SESSION_HOURS * 3600e3));
   return token;
 }
 
@@ -183,12 +185,12 @@ async function handle(req, res) {
       if (q.userByName.get(username)) return send(res, 409, { error: "Bu login band. Boshqasini tanlang yoki kiring." });
       const salt = crypto.randomBytes(16).toString("hex");
       const { lastInsertRowid } = q.addUser.run(username, hashPassword(password, salt), salt, Date.now());
-      return send(res, 200, { username, token: startSession(req, res, Number(lastInsertRowid)) }, CLEAR_OLD_COOKIE(req));
+      return send(res, 200, { username, token: startSession(req, res, Number(lastInsertRowid), b.remember === true) }, CLEAR_OLD_COOKIE(req));
     }
     const u = q.userByName.get(username);
     const ok = u && crypto.timingSafeEqual(Buffer.from(hashPassword(password, u.salt), "hex"), Buffer.from(u.pass_hash, "hex"));
     if (!ok) return send(res, 401, { error: "Login yoki parol noto'g'ri" });
-    return send(res, 200, { username: u.username, token: startSession(req, res, u.id) }, CLEAR_OLD_COOKIE(req));
+    return send(res, 200, { username: u.username, token: startSession(req, res, u.id, b.remember === true) }, CLEAR_OLD_COOKIE(req));
   }
 
   if (m === "POST" && p === "/api/logout") {
