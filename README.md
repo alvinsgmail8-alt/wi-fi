@@ -1,3 +1,33 @@
+# Noutbukni tekshirish va tuzatish
+
+## Eng oson yo'l: bitta tugma
+
+1. Papkani noutbukka yuklab oling (GitHub'da **Code > Download ZIP**, keyin arxivni oching).
+2. **`ISHGA-TUSHIR.bat`** faylini ikki marta bosing va Administrator so'roviga **Ha** deb javob bering.
+3. Noutbukni zaryadkaga ulab qo'ying va 1-1,5 soat kuting. Hamma ishni skript o'zi bajaradi, savol bermaydi.
+4. Oxirida `natijalar\` papkasi ochiladi. Undagi `noutbuk_hisobot_*.md` va `taqqoslash_*.md` fayllarini Claude'ga yuboring.
+
+Skript nimalarni avtomatik bajaradi:
+
+| Bosqich | Nima qiladi |
+|---|---|
+| Tekshiruv | tizim, RAM va CPU yuki, eng og'ir dasturlar, disk joyi va salomatligi (SMART, SSD eskirishi), batareya eskirishi, quvvat rejasi, avtoyuklash, Defender, Windows Update, nosoz qurilmalar, 7 kunlik jiddiy xatolar (to'satdan o'chish, BSOD, apparat/disk xatolari), harorat |
+| Tuzatish | tiklash nuqtasi, vaqtinchalik fayllarni tozalash, WinSxS tozalash, DISM + SFC (tizim fayllarini tiklash), `chkdsk /scan`, SSD TRIM / HDD defrag, "Quvvat tejash" bo'lsa "Muvozanatli" rejaga o'tish, Defender bazasi + tez skan, DNS keshini tozalash, Windows yangilanishlari (Windows versiyasini ko'tarish va Preview yangilanishlaridan tashqari) |
+| Wi-Fi | `wifi-diag.ps1 -Auto`: o'lchov, sozlamalarni tuzatish, drayverni Windows Update'dan yangilash, OLDIN/KEYIN jadvali |
+
+Nimalarga **tegilmaydi**: shaxsiy fayllar, Savat (Recycle Bin), o'rnatilgan dasturlar, avtoyuklash ro'yxati (faqat tavsiya beriladi), boshqa Wi-Fi tarmoqqa o'tish.
+Har qanday o'zgarishdan oldin Windows tiklash nuqtasi va Wi-Fi sozlamalari zaxirasi olinadi. Wi-Fi sozlamalarini qaytarish: `wifi-diag.ps1 -Step Restore`.
+
+Qo'lda ishga tushirish (har bir tuzatish oldidan so'raydi):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\noutbuk-tekshir.ps1          # so'rab tuzatadi
+powershell -ExecutionPolicy Bypass -File .\noutbuk-tekshir.ps1 -NoFix   # faqat tekshiradi
+powershell -ExecutionPolicy Bypass -File .\noutbuk-tekshir.ps1 -Auto    # so'ramasdan
+```
+
+---
+
 # Wi-Fi diagnostika (Windows noutbuk)
 
 `wifi-diag.ps1` 5 ta bosqichni bajaradi: OLDIN o'lchov, tahlil, ruxsat bilan tuzatish, KEYIN o'lchov va OLDIN/KEYIN jadvali.
@@ -24,7 +54,7 @@ Yoki bosqichma-bosqich:
 | `-Step Compare` | OLDIN / KEYIN jadvali (ekranga va `taqqoslash_*.md` fayliga) | yo'q |
 | `-Step Restore` | `zaxira_*.json` dan hamma sozlamani eski holatiga qaytaradi | **ha** |
 
-Qo'shimcha parametrlar: `-Minutes 15`, `-Target 1.1.1.1`, `-SpikeMs 30`.
+Qo'shimcha parametrlar: `-Minutes 15`, `-Target 1.1.1.1`, `-SpikeMs 30`, `-Auto` (savollarga o'zi "ha" deb javob beradi; boshqa tarmoqqa o'tish va sozlamalar sahifasini ochish bundan mustasno).
 
 ## Nimalar o'lchanadi
 

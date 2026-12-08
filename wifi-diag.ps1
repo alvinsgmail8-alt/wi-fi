@@ -21,7 +21,8 @@ param(
     [string]$Target = '8.8.8.8',
     [int]$SpikeMs = 30,
     [string]$OutDir = (Join-Path $PSScriptRoot 'natijalar'),
-    [string]$BackupFile
+    [string]$BackupFile,
+    [switch]$Auto
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +38,12 @@ function Test-Admin {
     ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
-function Ask([string]$q) {
+function Ask([string]$q, [bool]$AutoAnswer = $true) {
+    if ($Auto) {
+        $ans = if ($AutoAnswer) { 'ha' } else { "yo'q" }
+        Say "$q [avtomatik: $ans]" DarkCyan
+        return $AutoAnswer
+    }
     while ($true) {
         $a = (Read-Host "$q [ha/yo'q]").Trim().ToLower()
         if ($a -match '^(h|ha|да|д)$') { return $true }
@@ -455,6 +461,7 @@ function Set-AdvSetting($adapterName, $rule, [string[]]$want, [string]$why) {
     Say "  Mumkin  : $($p.ValidDisplayValues -join ' | ')" DarkGray
     Say "  Nega    : $why"
     if (-not $target) {
+        if ($Auto) { Say "  Mos qiymat topilmadi - o'tkazildi (avtomatik rejim)." DarkCyan; return $false }
         $target = (Read-Host "  Mos qiymat avtomatik topilmadi. Ro'yxatdan qiymatni aynan yozing (bo'sh = o'tkazish)").Trim()
         if (-not $target -or $p.ValidDisplayValues -notcontains $target) { Say '  O''tkazildi.' DarkGray; return $false }
     }
@@ -541,7 +548,7 @@ function Invoke-Fix {
             if (Ask "  '$($w.Profile)' ga uzib-qayta ulanaymi?") { netsh wlan disconnect | Out-Null; Start-Sleep 2; netsh wlan connect name="$($w.Profile)" | Out-Null; Wait-WifiUp }
         } elseif ($alt) {
             Say "  Saqlangan 5 GHz tarmoq topildi: '$($alt[0].SSID)' (signal $($alt[0].Signal)%)."
-            if (Ask "  '$($alt[0].SSID)' ga ulanaymi?") { netsh wlan connect name="$($alt[0].SSID)" | Out-Null; Wait-WifiUp }
+            if (Ask "  '$($alt[0].SSID)' ga ulanaymi?" $false) { netsh wlan connect name="$($alt[0].SSID)" | Out-Null; Wait-WifiUp }
         } else {
             $cand = @($n | Where-Object { $_.Band -match '^(5|6)' -and $_.SSID -like "*$($w.SSID)*" })
             if ($cand) { Say "  5 GHz tarmoq ko'rinyapti: '$($cand[0].SSID)'. Unga Wi-Fi menyusidan parol bilan qo'lda ulaning, keyin skriptni qayta ishga tushiring." Yellow }
@@ -606,7 +613,7 @@ function Update-WifiDriver {
         Say "  (Lenovo Vantage, HP Support Assistant, Dell SupportAssist, ASUS MyASUS va h.k.), model: $($cs.Model)."
     }
     Say "  Uchinchi tomon 'driver updater' dasturlaridan foydalanmang."
-    if (Ask "  Windows Update > Qo'shimcha yangilanishlar (Optional updates) sahifasini ochaymi?") { Start-Process 'ms-settings:windowsupdate-optionalupdates' }
+    if (Ask "  Windows Update > Qo'shimcha yangilanishlar (Optional updates) sahifasini ochaymi?" $false) { Start-Process 'ms-settings:windowsupdate-optionalupdates' }
 }
 
 # ----------------------------------------------------------------- qaytarish
@@ -645,7 +652,7 @@ function Invoke-Restore {
     if ((Test-Path $ddir) -and $dNow.Version -ne $bk.Drayver.Version) {
         Say "  Drayver o'zgargan: $($dNow.Version) (eski: $($bk.Drayver.Version))."
         Say "  Eng ishonchli yo'l: Qurilmalar dispetcheri > adapter > Drayver > 'Oldingi drayverga qaytish' (Roll Back)."
-        if (Ask "  Yoki zaxiradagi eski drayverni pnputil bilan o'rnataymi?") {
+        if (Ask "  Yoki zaxiradagi eski drayverni pnputil bilan o'rnataymi?" $false) {
             Get-ChildItem $ddir -Filter *.inf -Recurse | ForEach-Object { pnputil /add-driver $_.FullName /install }
             Say "  O'rnatildi. Windows yangisini tanlab qolsa, Roll Back yoki Qurilmalar dispetcherida drayverni qo'lda tanlang." Yellow
         }
@@ -706,7 +713,7 @@ try {
             [void](Invoke-Measure 'OLDIN')
             [void](Invoke-Analyze)
             if (Ask "`nTuzatish bosqichiga o'tamizmi? (har bir o'zgarish alohida so'raladi)") { Invoke-Fix }
-            Read-Host "`nKEYIN o'lchovni boshlash uchun Enter bosing (drayver o'rnatilib, qayta yuklash so'ralgan bo'lsa - avval qayta yuklang va -Step After ni ishga tushiring)" | Out-Null
+            if (-not $Auto) { Read-Host "`nKEYIN o'lchovni boshlash uchun Enter bosing (drayver o'rnatilib, qayta yuklash so'ralgan bo'lsa - avval qayta yuklang va -Step After ni ishga tushiring)" | Out-Null }
             [void](Invoke-Measure 'KEYIN')
             Invoke-Compare
         }
