@@ -1,0 +1,15 @@
+{
+  "name": "ai-content-factory",
+  "version": "1.0.0",
+  "description": "Kichik bizneslar uchun AI kontent generator (Instagram, Telegram) — Gemini bepul API",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

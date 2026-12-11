@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Content Factory — rasmdan tayyor reklama</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap row">
+    <a href="/" class="logo">⚡ AI Content Factory</a>
+    <nav id="nav">
+      <a href="#narxlar">Narxlar</a>
+      <span id="userBox" hidden>
+        <span class="badge" id="creditBadge">0 post</span>
+        <button class="link" id="historyBtn">Tarix</button>
+        <button class="link" id="logoutBtn">Chiqish</button>
+      </span>
+      <button class="btn small" id="loginOpen">Kirish</button>
+    </nav>
+  </div>
+</header>
+
+<section class="hero wrap" id="hero">
+  <h1>Bitta rasm — tayyor reklama.</h1>
+  <p class="lead">Mahsulot rasmini yuklang. AI Instagram posti, sarlavha, Telegram tavsifi va Reels ssenariysini
+    <b>o'zbek</b> va <b>rus</b> tillarida 20 soniyada yozib beradi.</p>
+  <ul class="ticks">
+    <li>👕 Kiyim do'konlari</li><li>📱 Telefon do'konlari</li><li>🛍 Har qanday mahsulot</li>
+  </ul>
+  <button class="btn big" id="heroStart">Bepul sinab ko'rish</button>
+  <p class="muted" id="freeNote"></p>
+</section>
+
+<main class="wrap" id="app" hidden>
+  <div id="demoBanner" class="banner" hidden>DEMO rejim: natijalar namuna. Haqiqiy AI uchun serverda GEMINI_API_KEY kiriting.</div>
+  <div class="grid">
+    <form id="genForm" class="card">
+      <h2>1. Mahsulot</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="image/*" hidden>
+        <img id="preview" alt="" hidden>
+        <span id="dropText">📷 Rasmni bu yerga tashlang yoki bosing</span>
+      </label>
+
+      <div class="seg" id="category">
+        <button type="button" data-v="kiyim" class="on">👕 Kiyim</button>
+        <button type="button" data-v="telefon">📱 Telefon</button>
+        <button type="button" data-v="boshqa">🛍 Boshqa</button>
+      </div>
+
+      <div class="two">
+        <label>Mahsulot nomi <input name="productName" placeholder="masalan: iPhone 13 128GB"></label>
+        <label>Narxi (so'm) <input name="price" placeholder="4 500 000"></label>
+      </div>
+      <div class="two">
+        <label>Eski narx (ixtiyoriy) <input name="oldPrice" placeholder="5 200 000"></label>
+        <label>Aloqa <input name="contact" placeholder="+998 90 123 45 67 / @dokon"></label>
+      </div>
+      <label>Manzil / yetkazib berish <input name="location" placeholder="Toshkent, Chilonzor. Yetkazib berish bepul"></label>
+      <label>Qo'shimcha ma'lumot
+        <textarea name="details" rows="3" placeholder="Kiyim: o'lchamlar S–XL, paxta. Telefon: holati 95%, karobka-dokument bor, kafolat 3 oy, nasiyaga ham bor"></textarea>
+      </label>
+      <label>Ohang
+        <select name="tone" id="tone"></select>
+      </label>
+      <button class="btn big full" id="genBtn">✨ Kontent yaratish <small>(1 post)</small></button>
+      <p class="err" id="genErr"></p>
+    </form>
+
+    <section class="card" id="resultCard">
+      <div class="row between">
+        <h2>2. Natija</h2>
+        <div class="seg small" id="langTabs">
+          <button type="button" data-v="uz" class="on">O'zbekcha</button>
+          <button type="button" data-v="ru">Русский</button>
+        </div>
+      </div>
+      <div id="result"><p class="muted empty">Rasm yuklang va «Kontent yaratish» tugmasini bosing.</p></div>
+    </section>
+  </div>
+</main>
+
+<section class="wrap" id="narxlar">
+  <h2 class="center">Narxlar</h2>
+  <div class="plans" id="plans"></div>
+  <p class="muted center">1 post = Instagram matni + sarlavha + Telegram tavsifi + video ssenariy, ikki tilda.</p>
+</section>
+
+<footer class="wrap muted center">© AI Content Factory · Google Gemini asosida</footer>
+
+<!-- Kirish oynasi -->
+<dialog id="authDlg">
+  <form method="dialog" id="authForm">
+    <h2 id="authTitle">Kirish</h2>
+    <label>Telefon raqam <input name="phone" type="tel" required placeholder="+998 90 123 45 67"></label>
+    <label id="shopRow" hidden>Do'kon nomi <input name="shopName" placeholder="Moda Shop"></label>
+    <label>Parol <input name="password" type="password" required minlength="6"></label>
+    <p class="err" id="authErr"></p>
+    <button class="btn full" id="authSubmit" value="go">Kirish</button>
+    <p class="center"><button type="button" class="link" id="authSwitch">Ro'yxatdan o'tish</button></p>
+    <button type="button" class="x" data-close>✕</button>
+  </form>
+</dialog>
+
+<!-- To'lov oynasi -->
+<dialog id="payDlg">
+  <div>
+    <h2>To'lov</h2>
+    <div id="payBody"></div>
+    <button type="button" class="x" data-close>✕</button>
+  </div>
+</dialog>
+
+<!-- Tarix -->
+<dialog id="histDlg" class="wide">
+  <div>
+    <h2>Oxirgi postlar</h2>
+    <div id="histBody"></div>
+    <button type="button" class="x" data-close>✕</button>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
