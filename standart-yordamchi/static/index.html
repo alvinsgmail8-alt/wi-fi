@@ -99,7 +99,7 @@ EXAMPLES.forEach(t => { const b = document.createElement("button"); b.type = "bu
 
 async function loadStatus() {
   const s = await (await fetch("/api/status")).json();
-  $("#st-ai").textContent = s.ai ? `AI: ulangan` : "AI: API kaliti yo'q (faqat qidiruv)";
+  $("#st-ai").textContent = s.ai ? `AI: ${s.provider} · ${s.model}` : "AI: API kaliti yo'q (faqat qidiruv)";
   $("#st-ai").className = "pill " + (s.ai ? "ok" : "bad");
   $("#st-ocr").textContent = s.ocr ? "OCR: bor" : "OCR: o'rnatilmagan";
   $("#st-ocr").className = "pill " + (s.ocr ? "ok" : "bad");

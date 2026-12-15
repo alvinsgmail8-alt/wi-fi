@@ -26,7 +26,7 @@ AI javobni faqat yuklangan hujjatlar asosida yozadi. Manbada javob bo'lmasa, o'z
    chidamli: "напряжен" so'zi "напряжения", "напряжении" kabi shakllarni ham topadi.
 2. **Qidiruv:** AI savoldan o'zbekcha, ruscha va inglizcha kalit so'zlar tuzadi
    ("qochqin toki" → "ток утечки", "leakage current"), baza eng mos parchalarni topadi.
-3. **Javob:** Claude parchalarni o'qib, manbaga havola bilan javob yozadi.
+3. **Javob:** AI (standart holatda **Gemini, bepul tarif**) parchalarni o'qib, manbaga havola bilan javob yozadi.
 
 ## O'rnatish (Windows)
 
@@ -40,11 +40,11 @@ AI javobni faqat yuklangan hujjatlar asosida yozadi. Manbada javob bo'lmasa, o'z
 pip install -r requirements.txt
 ```
 
-4. Claude API kalitini oling: [console.anthropic.com](https://console.anthropic.com) → API Keys.
-   Kalitni muhit o'zgaruvchisi sifatida o'rnating:
+4. **Bepul Gemini kalitini** oling: [aistudio.google.com/apikey](https://aistudio.google.com/apikey)
+   → "Create API key" (Google akkaunti yetarli, karta kerak emas). Kalitni o'rnating:
 
 ```bash
-setx ANTHROPIC_API_KEY "sk-ant-..."
+setx GEMINI_API_KEY "AIza..."
 ```
 
 5. Yangi cmd oynasida ishga tushiring:
@@ -67,23 +67,31 @@ pip install -r requirements.txt
 ```
 
 ```bash
-ANTHROPIC_API_KEY=sk-ant-... uvicorn app:app --host 0.0.0.0 --port 8000
+GEMINI_API_KEY=AIza... uvicorn app:app --host 0.0.0.0 --port 8000
 ```
 
 ## Sozlamalar (muhit o'zgaruvchilari)
 
 | O'zgaruvchi | Standart qiymati | Vazifasi |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Claude API kaliti |
-| `STANDART_MODEL` | `claude-opus-5-5` | Javob beradigan model |
+| `GEMINI_API_KEY` | — | Gemini API kaliti (bepul) |
+| `GEMINI_MODELS` | `gemini-flash-latest,gemini-flash-lite-latest` | Navbatdagi modellar: birinchisining limiti tugasa, keyingisiga o'tiladi |
+| `AI_PROVIDER` | avtomatik | `gemini` yoki `claude` |
+| `ANTHROPIC_API_KEY`, `STANDART_MODEL` | —, `claude-opus-5-5` | Claude ishlatilsa (pullik, sifatliroq) |
 | `STANDART_DATA` | `./data` | Hujjatlar va indeks saqlanadigan papka |
 | `STANDART_OCR_LANGS` | `rus+uzb+uzb_cyrl+eng` | OCR tillari |
 
 ## Narxi
 
-Bitta savol taxminan 6–10 ming token kiritish va 0.5–1.5 ming token chiqarishni oladi. Bu
-`claude-opus-5-5` narxlarida **bir savol uchun taxminan $0.03–0.07** degani. OCR va qidiruv bepul,
-ular kompyuteringizda ishlaydi.
+- **Gemini bepul tarifi:** pul to'lanmaydi, lekin so'rovlar soni cheklangan (daqiqasiga va kuniga).
+  Limitlar loyihaga qarab har xil va Google ularni oldindan aytmasdan o'zgartirishi mumkin. Joriy
+  limitni [AI Studio](https://aistudio.google.com) → Usage bo'limida ko'ring. Bitta savol 2 ta so'rov
+  sarflaydi: kalit so'zlarni lite model tuzadi, javobni Flash yozadi. Flash limiti tugasa, ilova
+  avtomatik ravishda lite modelga o'tadi.
+- **Muhim:** Google bepul tarifdagi so'rov va javoblardan o'z mahsulotlarini yaxshilashda foydalanishi,
+  ularni xodimlar ko'rib chiqishi mumkin. Ochiq standartlar uchun bu muammo emas. **Maxfiy ichki
+  hujjatlar** bo'lsa, pullik tarifni (Gemini billing yoki Claude) ishlating.
+- OCR va qidiruv bepul, ular serverning o'zida ishlaydi.
 
 ## Muhim
 
@@ -100,7 +108,7 @@ ular kompyuteringizda ishlaydi.
    **Root Directory** = `standart-yordamchi` deb belgilang. `Dockerfile` avtomatik topiladi.
 2. Servisga **Volume** ulang, Mount Path = `/data`. Busiz qayta joylashda hujjatlar o'chib ketadi.
 3. **Variables** bo'limiga quyidagilarni qo'shing:
-   - `ANTHROPIC_API_KEY` — Claude kaliti;
+   - `GEMINI_API_KEY` — bepul Gemini kaliti;
    - `APP_PASSWORD` — saytga kirish paroli (login: `admin`, `APP_USER` bilan o'zgartiriladi).
 4. **Settings → Networking → Generate Domain** orqali sayt manzilini oling.
 

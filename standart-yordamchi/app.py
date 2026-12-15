@@ -11,12 +11,12 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import anthropic
 from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 import indexer
+import llm
 
 BASE = Path(__file__).parent
 DATA = Path(os.environ.get("STANDART_DATA", BASE / "data"))
@@ -24,7 +24,6 @@ DATA.mkdir(parents=True, exist_ok=True)
 FILES = DATA / "files"
 FILES.mkdir(exist_ok=True)
 
-MODEL = os.environ.get("STANDART_MODEL", "claude-opus-5-5")
 con = indexer.connect(DATA / "index.db")
 
 
@@ -77,23 +76,6 @@ def _resume_unfinished() -> None:
                 target=_index_in_background, args=(doc["id"], FILES / doc["name"]), daemon=True
             ).start()
 
-_client: anthropic.Anthropic | None = None
-
-
-def client() -> anthropic.Anthropic | None:
-    """API kaliti sozlanmagan bo'lsa None qaytaradi (ilova faqat qidiruv rejimida ishlaydi)."""
-    global _client
-    if _client is None:
-        try:
-            c = anthropic.Anthropic()
-        except TypeError:
-            return None
-        if not (c.api_key or c.auth_token or getattr(c, "credentials", None)):
-            return None  # kalit ham, `ant auth login` profili ham yo'q
-        _client = c
-    return _client
-
-
 SYSTEM_PROMPT = """Sen metrologiya, standartlashtirish va sertifikatlash bo'yicha mutaxassis yordamchisan.
 Foydalanuvchi laboratoriya yoki korxona xodimi. Savollarga FAQAT berilgan manbalar (standartlar,
 yo'riqnomalar, ichki hujjatlar parchalari) asosida javob ber.
@@ -127,30 +109,18 @@ KEYWORDS_SCHEMA = {
 def expand_terms(question: str) -> list[str]:
     """Savoldan qidiruv so'zlarini AI bilan tuzadi (o'zbek, rus, ingliz atamalari)."""
     terms = indexer.simple_terms(question)
-    if client() is None:
+    ai = llm.provider()
+    if ai is None:
         return terms
     try:
-        resp = client().messages.create(
-            model=MODEL,
-            max_tokens=2000,
-            output_config={
-                "effort": "low",
-                "format": {"type": "json_schema", "schema": KEYWORDS_SCHEMA},
-            },
-            messages=[{
-                "role": "user",
-                "content": (
-                    "Quyidagi savol bo'yicha standartlar matnidan qidirish uchun kalit so'zlar ber. "
-                    "O'zbekcha (lotin va kirill), ruscha va inglizcha atamalarni, sinonimlarni, "
-                    "o'lchash asbobi turlarini va standart raqamlarini (agar aytilgan bo'lsa) qo'sh. "
-                    "So'zlarni so'z o'zagi ko'rinishida yoz (masalan, 'поверк', 'qiyosla', 'манометр').\n\n"
-                    f"Savol: {question}"
-                ),
-            }],
+        terms += ai.keywords(
+            "Quyidagi savol bo'yicha standartlar matnidan qidirish uchun kalit so'zlar ber. "
+            "O'zbekcha (lotin va kirill), ruscha va inglizcha atamalarni, sinonimlarni, "
+            "o'lchash asbobi turlarini va standart raqamlarini (agar aytilgan bo'lsa) qo'sh. "
+            "So'zlarni so'z o'zagi ko'rinishida yoz (masalan, 'поверк', 'qiyosla', 'манометр').\n\n"
+            f"Savol: {question}",
+            KEYWORDS_SCHEMA,
         )
-        if resp.stop_reason != "refusal":
-            text = next((b.text for b in resp.content if b.type == "text"), "")
-            terms += json.loads(text).get("terms", [])
     except Exception:  # noqa: BLE001 - AI ishlamasa ham oddiy qidiruv davom etadi
         pass
     return terms
@@ -206,9 +176,10 @@ async def upload(files: list[UploadFile]):
 @app.get("/api/status")
 def status():
     return {
-        "ai": client() is not None,
+        "ai": llm.provider() is not None,
+        "provider": llm.provider().name if llm.provider() else None,
         "ocr": indexer.ocr_available(),
-        "model": MODEL,
+        "model": llm.provider().model if llm.provider() else None,
     }
 
 
@@ -256,9 +227,10 @@ def ask(q: Question):
             )})
             return
 
-        if client() is None:
+        ai = llm.provider()
+        if ai is None:
             yield emit({"type": "error", "error": (
-                "AI ulanmagan (ANTHROPIC_API_KEY o'rnatilmagan). Quyida savolga mos parchalar keltirildi."
+                "AI ulanmagan (GEMINI_API_KEY o'rnatilmagan). Quyida savolga mos parchalar keltirildi."
             )})
             return
 
@@ -267,32 +239,13 @@ def ask(q: Question):
             for i, s in enumerate(sources, start=1)
         )
         try:
-            with client().beta.messages.stream(
-                model=MODEL,
-                max_tokens=16000,
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                output_config={"effort": "medium"},
-                system=SYSTEM_PROMPT,
-                messages=[{
-                    "role": "user",
-                    "content": f"<manbalar>\n{context}\n</manbalar>\n\nSavol: {question}",
-                }],
-            ) as stream:
-                for text in stream.text_stream:
-                    yield emit({"type": "text", "text": text})
-                final = stream.get_final_message()
-            if final.stop_reason == "refusal":
-                yield emit({"type": "error", "error": "AI bu savolga javob berishdan bosh tortdi."})
-            elif final.stop_reason == "max_tokens":
-                yield emit({"type": "text", "text": "\n\n…(javob uzunligi chegarasiga yetdi)"})
-        except anthropic.AuthenticationError:
-            yield emit({"type": "error", "error": "API kaliti noto'g'ri yoki o'rnatilmagan (ANTHROPIC_API_KEY)."})
-        except anthropic.RateLimitError:
-            yield emit({"type": "error", "error": "So'rovlar limiti oshdi, birozdan keyin qayta urinib ko'ring."})
-        except anthropic.APIConnectionError:
-            yield emit({"type": "error", "error": "Internetga ulanib bo'lmadi."})
-        except anthropic.APIStatusError as e:
-            yield emit({"type": "error", "error": f"API xatosi ({e.status_code}): {e.message}"})
+            for text in ai.stream(
+                SYSTEM_PROMPT, f"<manbalar>\n{context}\n</manbalar>\n\nSavol: {question}"
+            ):
+                yield emit({"type": "text", "text": text})
+        except llm.LLMError as e:
+            yield emit({"type": "error", "error": str(e)})
+        except Exception as e:  # noqa: BLE001
+            yield emit({"type": "error", "error": f"Kutilmagan xato: {e}"})
 
     return StreamingResponse(events(), media_type="application/x-ndjson")
