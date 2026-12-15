@@ -75,7 +75,7 @@ GEMINI_API_KEY=AIza... uvicorn app:app --host 0.0.0.0 --port 8000
 | O'zgaruvchi | Standart qiymati | Vazifasi |
 |---|---|---|
 | `GEMINI_API_KEY` | — | Gemini API kaliti (bepul) |
-| `GEMINI_MODELS` | `gemini-flash-latest,gemini-flash-lite-latest` | Navbatdagi modellar: birinchisining limiti tugasa, keyingisiga o'tiladi |
+| `GEMINI_MODELS` | `gemini-3.5-flash,gemini-3.1-flash-lite` | Navbatdagi modellar: birinchisining limiti tugasa, keyingisiga o'tiladi |
 | `AI_PROVIDER` | avtomatik | `gemini` yoki `claude` |
 | `ANTHROPIC_API_KEY`, `STANDART_MODEL` | —, `claude-opus-5-5` | Claude ishlatilsa (pullik, sifatliroq) |
 | `STANDART_DATA` | `./data` | Hujjatlar va indeks saqlanadigan papka |

@@ -30,7 +30,7 @@ class Gemini:
         self.client = genai.Client(api_key=_env("GEMINI_API_KEY", "GOOGLE_API_KEY"))
         # Birinchisining kunlik bepul limiti tugasa (429), keyingisiga o'tiladi
         self.models = [m.strip() for m in os.environ.get(
-            "GEMINI_MODELS", "gemini-flash-latest,gemini-flash-lite-latest").split(",") if m.strip()]
+            "GEMINI_MODELS", "gemini-3.5-flash,gemini-3.1-flash-lite").split(",") if m.strip()]
 
     @property
     def model(self) -> str:
