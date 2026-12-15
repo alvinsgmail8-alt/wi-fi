@@ -93,3 +93,15 @@ ular kompyuteringizda ishlaydi.
   ikkalasini ham saqlang, AI manbada qaysi tahrir ekanini ko'rsatadi.
 - Standartlar mualliflik huquqi bilan himoyalangan bo'lishi mumkin. Bazani faqat tashkilot ichida
   ishlating.
+
+## Railway'ga joylash
+
+1. Railway'da yangi servis yarating: manba sifatida shu GitHub omborini tanlang va
+   **Root Directory** = `standart-yordamchi` deb belgilang. `Dockerfile` avtomatik topiladi.
+2. Servisga **Volume** ulang, Mount Path = `/data`. Busiz qayta joylashda hujjatlar o'chib ketadi.
+3. **Variables** bo'limiga quyidagilarni qo'shing:
+   - `ANTHROPIC_API_KEY` — Claude kaliti;
+   - `APP_PASSWORD` — saytga kirish paroli (login: `admin`, `APP_USER` bilan o'zgartiriladi).
+4. **Settings → Networking → Generate Domain** orqali sayt manzilini oling.
+
+`APP_PASSWORD` o'rnatilmasa, sayt parolsiz ochiq bo'ladi. Uni internetga chiqarishda albatta qo'ying.

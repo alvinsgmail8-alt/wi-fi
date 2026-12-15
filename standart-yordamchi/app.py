@@ -1,8 +1,10 @@
 """Standartlar bo'yicha AI-yordamchi: veb-server."""
 from __future__ import annotations
 
+import base64
 import json
 import os
+import secrets
 import shutil
 import tempfile
 import threading
@@ -10,8 +12,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import anthropic
-from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 import indexer
@@ -33,6 +35,36 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Standartlar bo'yicha AI-yordamchi", lifespan=lifespan)
+
+
+# Parol himoyasi: APP_PASSWORD o'rnatilsa, saytga kirishda login/parol so'raladi.
+APP_USER = os.environ.get("APP_USER", "admin")
+APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
+
+
+@app.middleware("http")
+async def basic_auth(request: Request, call_next):
+    if not APP_PASSWORD or request.url.path == "/healthz":
+        return await call_next(request)
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith("basic "):
+        try:
+            user, _, pwd = base64.b64decode(header[6:]).decode("utf-8").partition(":")
+        except (ValueError, UnicodeDecodeError):
+            user, pwd = "", ""
+        if secrets.compare_digest(user.encode(), APP_USER.encode()) and secrets.compare_digest(
+            pwd.encode(), APP_PASSWORD.encode()
+        ):
+            return await call_next(request)
+    return Response(
+        "Kirish uchun login va parol kerak", status_code=401,
+        headers={"WWW-Authenticate": 'Basic realm="Standartlar yordamchisi", charset="UTF-8"'},
+    )
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
 
 
 def _resume_unfinished() -> None:
