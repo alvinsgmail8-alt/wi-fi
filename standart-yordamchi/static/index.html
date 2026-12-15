@@ -153,7 +153,10 @@ function renderSources(sources) {
   });
 }
 function renderAnswer(text) {
-  $("#answer").innerHTML = esc(text).replace(/\[(\d+)\]/g, '<span class="cite" data-n="$1">[$1]</span>');
+  // [3], shuningdek "[3, 16.2-band; 5, ...]" ko'rinishidagi havolalardagi raqamlarni ham bosiladigan qilamiz
+  $("#answer").innerHTML = esc(text).replace(/\[([^\]]{1,80})\]/g, (m, inner) =>
+    /^\d/.test(inner) ? "[" + inner.replace(/(^|;\s*)(\d+)(?=\s*(,|;|$))/g,
+      (x, pre, n) => `${pre}<span class="cite" data-n="${n}">${n}</span>`) + "]" : m);
 }
 $("#answer").onclick = e => {
   const n = e.target.dataset?.n; if (!n) return;
