@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standartlar bo'yicha AI-yordamchi</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1d2330; --muted: #667085; --line: #e4e7ec;
+    --accent: #1f5eff; --accent-soft: #eaf0ff; --ok: #12805c; --warn: #b54708; --err: #c01b1b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12151b; --panel:#1a1e26; --text:#e6e8ec; --muted:#98a1b2; --line:#2a303b;
+            --accent:#6d95ff; --accent-soft:#1f2a44; --ok:#3ccf91; --warn:#f2a24a; --err:#ff6b6b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:14px 24px; border-bottom:1px solid var(--line); background:var(--panel); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .pill.ok { color:var(--ok); border-color:currentColor; } .pill.bad { color:var(--warn); border-color:currentColor; }
+  main { display:grid; grid-template-columns:330px 1fr; gap:20px; padding:20px 24px; max-width:1400px; margin:0 auto; }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  h2 { font-size:14px; margin:0 0 10px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  .drop { display:block; border:2px dashed var(--line); border-radius:10px; padding:18px; text-align:center; color:var(--muted); cursor:pointer; }
+  .drop.over { border-color:var(--accent); background:var(--accent-soft); }
+  .docs { list-style:none; padding:0; margin:12px 0 0; display:flex; flex-direction:column; gap:8px; }
+  .docs li { border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; }
+  .docs .name { font-weight:600; word-break:break-word; }
+  .docs .meta { color:var(--muted); font-size:12px; display:flex; justify-content:space-between; gap:8px; }
+  .docs .meta.indexing { color:var(--accent); } .docs .meta.error { color:var(--err); }
+  .docs button { border:0; background:none; color:var(--muted); cursor:pointer; font-size:12px; padding:0; }
+  .docs button:hover { color:var(--err); }
+  form { display:flex; gap:8px; }
+  textarea { flex:1; resize:vertical; min-height:52px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font:inherit; }
+  .btns { display:flex; flex-direction:column; gap:6px; }
+  button.primary { background:var(--accent); color:#fff; border:0; border-radius:10px; padding:10px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  button.secondary { background:none; color:var(--accent); border:1px solid var(--line); border-radius:10px; padding:6px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .examples { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .examples button { background:var(--accent-soft); color:var(--accent); border:0; border-radius:99px; padding:4px 10px; font-size:12px; cursor:pointer; }
+  #answer { margin-top:16px; white-space:pre-wrap; min-height:24px; }
+  #answer .cite { color:var(--accent); font-weight:600; cursor:pointer; }
+  #answer.err { color:var(--err); }
+  .sources { margin-top:16px; display:flex; flex-direction:column; gap:8px; }
+  .src { border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:13px; }
+  .src summary { cursor:pointer; }
+  .src summary b { color:var(--accent); }
+  .src pre { white-space:pre-wrap; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; color:var(--muted); margin:8px 0 0; max-height:320px; overflow:auto; }
+  .src.flash { outline:2px solid var(--accent); }
+  .hint { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📘 Standartlar bo'yicha AI-yordamchi</h1>
+  <span id="st-ai" class="pill">AI: …</span>
+  <span id="st-ocr" class="pill">OCR: …</span>
+</header>
+<main>
+  <section class="card">
+    <h2>Hujjatlar bazasi</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" multiple hidden
+             accept=".pdf,.docx,.txt,.md,.mht,.mhtml,.html,.htm,.png,.jpg,.jpeg,.gif,.tif,.tiff">
+      <span id="droptext">Faylni shu yerga tashlang yoki bosing</span><br>
+      <small>PDF, DOCX, TXT, MHT (saqlangan veb-sahifa), rasm. Skanerlar OCR qilinadi.</small>
+    </label>
+    <ul class="docs" id="docs"></ul>
+  </section>
+
+  <section class="card">
+    <h2>Savol bering</h2>
+    <form id="ask">
+      <textarea id="q" placeholder="Masalan: Maishiy elektr asboblarida qochqin toki (ток утечки) qanday sinaladi?"></textarea>
+      <div class="btns">
+        <button class="primary" id="go">So'rash</button>
+        <button class="secondary" type="button" id="find" title="AI'siz, faqat matnda qidirish">Qidirish</button>
+      </div>
+    </form>
+    <div class="examples" id="examples"></div>
+    <div id="answer" class="hint">Javob manbalarga havola bilan chiqadi: [1], [2]… — havolani bossangiz, asl parcha ochiladi.</div>
+    <div class="sources" id="sources"></div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pageLabel = p => p === 0 ? "tavsif" : `${p}-sahifa`;
+const EXAMPLES = [
+  "Bu standart qaysi asboblarga tatbiq etiladi?",
+  "Qochqin toki qanday o'lchanadi va me'yori qancha?",
+  "Qizish sinovida chulg'amlarning ruxsat etilgan harorati",
+  "Маркировка прибора: что должно быть указано?",
+];
+EXAMPLES.forEach(t => { const b = document.createElement("button"); b.type = "button"; b.textContent = t;
+  b.onclick = () => { $("#q").value = t; $("#q").focus(); }; $("#examples").append(b); });
+
+async function loadStatus() {
+  const s = await (await fetch("/api/status")).json();
+  $("#st-ai").textContent = s.ai ? `AI: ulangan` : "AI: API kaliti yo'q (faqat qidiruv)";
+  $("#st-ai").className = "pill " + (s.ai ? "ok" : "bad");
+  $("#st-ocr").textContent = s.ocr ? "OCR: bor" : "OCR: o'rnatilmagan";
+  $("#st-ocr").className = "pill " + (s.ocr ? "ok" : "bad");
+}
+
+let pollTimer = null;
+async function loadDocs() {
+  const docs = await (await fetch("/api/documents")).json();
+  const ul = $("#docs"); ul.innerHTML = "";
+  if (!docs.length) ul.innerHTML = '<li class="hint">Hali hujjat yo\'q. Standart yoki yo\'riqnomani yuklang.</li>';
+  for (const d of docs) {
+    const li = document.createElement("li");
+    let meta = "";
+    if (d.status === "indexing") meta = `⏳ Indekslanmoqda… ${esc(d.progress)}`;
+    else if (d.status === "error") meta = `⚠️ ${esc(d.progress)}`;
+    else meta = `${d.pages} sahifa · ${(d.chars/1000).toFixed(0)} ming belgi${d.ocr_pages ? ` · OCR ${d.ocr_pages}` : ""}${d.progress ? " · ⚠️ " + esc(d.progress) : ""}`;
+    li.innerHTML = `<div class="name">${esc(d.name)}</div>
+      <div class="meta ${d.status}"><span>${meta}</span><button title="O'chirish">✕</button></div>`;
+    li.querySelector("button").onclick = async () => {
+      if (!confirm(`"${d.name}" bazadan o'chirilsinmi?`)) return;
+      await fetch(`/api/documents/${d.id}`, { method: "DELETE" }); loadDocs();
+    };
+    ul.append(li);
+  }
+  clearTimeout(pollTimer);
+  if (docs.some(d => d.status === "indexing")) pollTimer = setTimeout(loadDocs, 2000);
+}
+
+async function upload(files) {
+  if (!files.length) return;
+  const fd = new FormData(); for (const f of files) fd.append("files", f);
+  $("#droptext").textContent = "Yuklanmoqda…";
+  const res = await (await fetch("/api/documents", { method: "POST", body: fd })).json();
+  const errs = res.filter(r => r.error).map(r => `${r.name}: ${r.error}`);
+  if (errs.length) alert(errs.join("\n"));
+  $("#droptext").textContent = "Faylni shu yerga tashlang yoki bosing";
+  loadDocs();
+}
+$("#file").onchange = e => { upload(e.target.files); e.target.value = ""; };
+const drop = $("#drop");
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files); };
+
+function renderSources(sources) {
+  const box = $("#sources"); box.innerHTML = "";
+  sources.forEach((s, i) => {
+    const d = document.createElement("details"); d.className = "src"; d.id = `src-${i+1}`;
+    d.innerHTML = `<summary><b>[${i+1}]</b> ${esc(s.document)} — ${pageLabel(s.page)}</summary><pre>${esc(s.text)}</pre>`;
+    box.append(d);
+  });
+}
+function renderAnswer(text) {
+  $("#answer").innerHTML = esc(text).replace(/\[(\d+)\]/g, '<span class="cite" data-n="$1">[$1]</span>');
+}
+$("#answer").onclick = e => {
+  const n = e.target.dataset?.n; if (!n) return;
+  const el = document.getElementById(`src-${n}`); if (!el) return;
+  el.open = true; el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1200);
+};
+
+$("#ask").onsubmit = async e => {
+  e.preventDefault();
+  const question = $("#q").value.trim(); if (!question) return;
+  $("#go").disabled = true; $("#answer").className = ""; $("#answer").textContent = "Manbalar qidirilmoqda…";
+  $("#sources").innerHTML = "";
+  let text = "";
+  try {
+    const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+                                          body: JSON.stringify({ question }) });
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const ev = JSON.parse(buf.slice(0, nl)); buf = buf.slice(nl + 1);
+        if (ev.type === "sources") { renderSources(ev.sources); $("#answer").textContent = "Javob yozilmoqda…"; }
+        if (ev.type === "text") { text += ev.text; renderAnswer(text); }
+        if (ev.type === "error") { $("#answer").className = "err"; $("#answer").textContent = (text ? text + "\n\n" : "") + "⚠️ " + ev.error; }
+      }
+    }
+  } catch (err) { $("#answer").className = "err"; $("#answer").textContent = "⚠️ Server bilan aloqa uzildi."; }
+  $("#go").disabled = false;
+};
+$("#q").onkeydown = e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("#ask").requestSubmit(); };
+
+$("#find").onclick = async () => {
+  const question = $("#q").value.trim(); if (!question) return;
+  const res = await (await fetch("/api/search", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify({ question }) })).json();
+  $("#answer").className = "hint";
+  $("#answer").textContent = res.length ? `${res.length} ta parcha topildi (AI'siz qidiruv):` : "Hech narsa topilmadi.";
+  renderSources(res);
+  document.querySelectorAll(".src").forEach((d, i) => { if (i < 3) d.open = true; });
+};
+
+loadStatus(); loadDocs();
+</script>
+</body>
+</html>

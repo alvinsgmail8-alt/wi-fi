@@ -67,3 +67,8 @@ Router kanalini noutbukdan o'zgartirib bo'lmaydi. Skript eng bo'sh kanallarni ta
 
 - Windows 11 24H2 da `netsh wlan` buyruqlari uchun **Joylashuv (Location)** ruxsati kerak: Sozlamalar > Maxfiylik > Joylashuv > "Ish stoli ilovalariga ruxsat berish".
 - OLDIN va KEYIN testlarini bir xil joyda, bir xil quvvat manbaida (zaryadka yoki batareya) va katta yuklab olishlarsiz o'tkazing.
+
+## standart-yordamchi/
+
+Metrologiya va standartlashtirish bo'yicha AI-yordamchi: standartlarni (PDF, DOCX, MHT, skanerlar)
+yuklab, ular bo'yicha o'zbek yoki rus tilida savol berish. Batafsil: [standart-yordamchi/README.md](standart-yordamchi/README.md).
