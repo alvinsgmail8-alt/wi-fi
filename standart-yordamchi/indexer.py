@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import sqlite3
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
@@ -20,7 +21,9 @@ ImageFile.LOAD_TRUNCATED_IMAGES = True
 # protsessorni talashib, OCR'ni yuzlab marta sekinlashtiradi.
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 OCR_LANGS = os.environ.get("STANDART_OCR_LANGS", "rus+uzb+uzb_cyrl+eng")
-OCR_WORKERS = max(1, (os.cpu_count() or 2) - 1)
+# Konteynerlarda os.cpu_count() butun serverning yadrolarini ko'rsatadi: ko'p parallel tesseract
+# xotirani to'ldirib, jarayonni o'ldiradi. Shuning uchun standart qiymat kichik.
+OCR_WORKERS = max(1, int(os.environ.get("OCR_WORKERS", "2")))
 OCR_PAGE_TIMEOUT = 180  # soniya; bitta "og'ir" sahifa butun hujjatni to'xtatib qo'ymasin
 _OCR_POOL = ThreadPoolExecutor(OCR_WORKERS)  # barcha hujjatlar uchun umumiy navbat
 ProgressFn = Callable[[int, int], None]
@@ -177,12 +180,15 @@ def _extract_pdf(path: Path, progress: ProgressFn | None) -> Extracted:
 
         pdf = pdfium.PdfDocument(str(path))
 
-        def loader(i: int) -> Callable[[], Image.Image]:
-            return lambda: pdf[i].render(scale=200 / 72).to_pil()
+        lock = threading.Lock()  # pdfium bir vaqtda faqat bitta oqimda ishlaydi
 
-        # pdfium bir hujjatda parallel ishlamaydi: avval rasmlarni ketma-ket chizamiz
-        images = [loader(i)() for i in empty]
-        texts = _ocr_many([lambda im=im: im for im in images], progress)
+        def loader(i: int) -> Callable[[], Image.Image]:
+            def render() -> Image.Image:
+                with lock:
+                    return pdf[i].render(scale=200 / 72).to_pil()
+            return render
+
+        texts = _ocr_many([loader(i) for i in empty], progress)
         for i, t in zip(empty, texts):
             pages[i] = t
         return Extracted(pages, ocr_pages=len(empty))
